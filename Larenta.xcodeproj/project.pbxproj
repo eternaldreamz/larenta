@@ -115,6 +115,7 @@
 				IPHONEOS_DEPLOYMENT_TARGET = "16.0";
 				SWIFT_VERSION = "5.0";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				ENABLE_TESTABILITY = YES;
 			};
 		};
 		000000000000000000000013 = {
@@ -133,6 +134,7 @@
 				APNS_ENVIRONMENT = development;
 				CODE_SIGN_ENTITLEMENTS = Larenta/Larenta.entitlements;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				LARENTA_GAME_HOST = game.larenta.world;
 				PRODUCT_BUNDLE_IDENTIFIER = game.larenta.world;
 				PRODUCT_NAME = "Larenta";
 				GENERATE_INFOPLIST_FILE = "YES";
@@ -141,6 +143,7 @@
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				TARGETED_DEVICE_FAMILY = "1";
 				CODE_SIGN_STYLE = "Automatic";
+				VERSIONING_SYSTEM = "apple-generic";
 				CURRENT_PROJECT_VERSION = "1";
 				MARKETING_VERSION = "0.1.0";
 			};
@@ -152,6 +155,7 @@
 				APNS_ENVIRONMENT = production;
 				CODE_SIGN_ENTITLEMENTS = Larenta/Larenta.entitlements;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				LARENTA_GAME_HOST = game.larenta.world;
 				PRODUCT_BUNDLE_IDENTIFIER = game.larenta.world;
 				PRODUCT_NAME = "Larenta";
 				GENERATE_INFOPLIST_FILE = "YES";
@@ -160,6 +164,7 @@
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				TARGETED_DEVICE_FAMILY = "1";
 				CODE_SIGN_STYLE = "Automatic";
+				VERSIONING_SYSTEM = "apple-generic";
 				CURRENT_PROJECT_VERSION = "1";
 				MARKETING_VERSION = "0.1.0";
 			};

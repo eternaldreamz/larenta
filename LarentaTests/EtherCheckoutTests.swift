@@ -1,37 +1,40 @@
 import StoreKit
 import StoreKitTest
 import XCTest
+@testable import Larenta
 
 final class EtherCheckoutTests: XCTestCase {
-    func testEtherCatalogAndInterruptedDelivery() async throws {
+    @MainActor func testEtherCatalogAndInterruptedDelivery() async throws {
         let session = try SKTestSession(configurationFileNamed: "Larenta")
         session.resetToDefaultState()
         session.disableDialogs = true
         session.clearTransactions()
         let ids = [20, 60, 100, 220, 450, 900, 2000, 4500, 11000, 24000, 50000].map { "ether_\($0)" }
-        let products = try await Product.products(for: ids)
-        XCTAssertEqual(Set(products.map(\.id)), Set(ids))
-        let pack = try XCTUnwrap(products.first { $0.id == "ether_20" })
-        XCTAssertEqual(pack.type, .consumable)
-        XCTAssertFalse(pack.displayPrice.isEmpty)
-        let account = UUID()
-        let purchase = try await pack.purchase(options: [.appAccountToken(account)])
-        guard case .success(let result) = purchase, case .verified(let transaction) = result else {
-            XCTFail("StoreKit did not return verified Ether purchase evidence"); return
-        }
-        XCTAssertEqual(transaction.appAccountToken, account)
-        XCTAssertEqual(transaction.productID, pack.id)
-        XCTAssertFalse(result.jwsRepresentation.isEmpty)
-        var recovered = false
-        for await entry in Transaction.unfinished {
-            if case .verified(let pending) = entry, pending.id == transaction.id {
-                recovered = true
-                await pending.finish()
+        let bridge = StoreBridge()
+        func call(_ method: String, _ input: [String: Any]) async throws -> Any {
+            try await withCheckedThrowingContinuation { continuation in
+                bridge.handle(method, data: input) { value, message in
+                    if let value { continuation.resume(returning: value) }
+                    else { continuation.resume(throwing: NSError(domain: "StoreBridge", code: 1,
+                                userInfo: [NSLocalizedDescriptionKey: message ?? method])) }
+                }
             }
         }
-        XCTAssertTrue(recovered)
-        for await entry in Transaction.unfinished {
-            if case .verified(let pending) = entry { XCTAssertNotEqual(pending.id, transaction.id) }
-        }
+        let rawProducts = try await call("products", ["ids": ids])
+        let products = try XCTUnwrap(rawProducts as? [[String: String]])
+        XCTAssertEqual(Set(products.compactMap { $0["id"] }), Set(ids))
+        XCTAssertTrue(products.allSatisfy { !($0["price"] ?? "").isEmpty })
+        let account = UUID()
+        let rawPurchase = try await call("purchase", ["id": "ether_20", "account": account.uuidString])
+        let purchase = try XCTUnwrap(rawPurchase as? [String: String])
+        let id = try XCTUnwrap(purchase["transactionId"])
+        XCTAssertFalse(try XCTUnwrap(purchase["signedTransaction"]).isEmpty)
+        let other = try await call("unfinished", ["account": UUID().uuidString])
+        XCTAssertTrue(try XCTUnwrap(other as? [[String: String]]).isEmpty)
+        let pending = try await call("unfinished", ["account": account.uuidString])
+        XCTAssertEqual(try XCTUnwrap(pending as? [[String: String]]).first?["transactionId"], id)
+        _ = try await call("finish", ["transactionId": id])
+        let after = try await call("unfinished", ["account": account.uuidString])
+        XCTAssertTrue(try XCTUnwrap(after as? [[String: String]]).isEmpty)
     }
 }

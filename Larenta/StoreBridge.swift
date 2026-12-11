@@ -31,10 +31,14 @@ final class StoreBridge: NSObject, WKScriptMessageHandlerWithReply {
                                replyHandler: @escaping (Any?, String?) -> Void) {
         let origin = message.frameInfo.securityOrigin
         guard message.frameInfo.isMainFrame, origin.protocol == "https",
-              origin.host == "game.larenta.world", [0,443].contains(origin.port),
+              origin.host == GameOrigin.host, [0,443].contains(origin.port),
               let data = message.body as? [String: Any], let method = data["method"] as? String else {
             replyHandler(nil, "Unavailable origin or request."); return
         }
+        handle(method, data: data, replyHandler: replyHandler)
+    }
+
+    func handle(_ method: String, data: [String: Any], replyHandler: @escaping (Any?, String?) -> Void) {
         Task { @MainActor in
             do {
                 switch method {

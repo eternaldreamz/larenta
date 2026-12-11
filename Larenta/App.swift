@@ -1,6 +1,13 @@
 import UIKit
 import WebKit
 
+enum GameOrigin {
+    static let host: String = {
+        let domains = Bundle.main.object(forInfoDictionaryKey: "WKAppBoundDomains") as? [String]
+        return domains == ["survive.eternaldreamz.co"] ? "survive.eternaldreamz.co" : "game.larenta.world"
+    }()
+}
+
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
@@ -21,7 +28,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
 }
 
 final class GameController: UIViewController, WKNavigationDelegate {
-    private let gameURL = URL(string: "https://game.larenta.world")!
+    private let gameURL = URL(string: "https://\(GameOrigin.host)")!
     private var webView: WKWebView!
     private let store = StoreBridge()
     override var prefersStatusBarHidden: Bool { true }
@@ -72,7 +79,8 @@ final class GameController: UIViewController, WKNavigationDelegate {
             else { decisionHandler(.allow) }
             return
         }
-        if url.scheme == "https", action.navigationType == .linkActivated {
+        let isExternalCheckout = url.host == "eternaldreamz.co" && url.path.hasPrefix("/cart")
+        if url.scheme == "https", action.navigationType == .linkActivated, !isExternalCheckout {
             UIApplication.shared.open(url)
         }
         decisionHandler(.cancel)
