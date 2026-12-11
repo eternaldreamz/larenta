@@ -1,0 +1,180 @@
+{
+  "identifier": "66C2C364-D6D0-5707-97C1-E016A5B1A3C4",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "36007F52-F915-513E-B842-B281834D4D82",
+      "localizations": [
+        {
+          "description": "Credit 20 Ether to your Larenta account.",
+          "displayName": "20 Ether",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "ether_20",
+      "referenceName": "20 Ether",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "1.99",
+      "familyShareable": false,
+      "internalID": "DBAF5F74-9810-53A7-96F0-E363CD1D99E1",
+      "localizations": [
+        {
+          "description": "Credit 60 Ether to your Larenta account.",
+          "displayName": "60 Ether",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "ether_60",
+      "referenceName": "60 Ether",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "2.99",
+      "familyShareable": false,
+      "internalID": "7F3E2288-7B2B-5DE1-9423-E489882D1E95",
+      "localizations": [
+        {
+          "description": "Credit 100 Ether to your Larenta account.",
+          "displayName": "100 Ether",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "ether_100",
+      "referenceName": "100 Ether",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "4.99",
+      "familyShareable": false,
+      "internalID": "572793D7-7B89-53BB-8CA8-A6043AFAC4A5",
+      "localizations": [
+        {
+          "description": "Credit 220 Ether to your Larenta account.",
+          "displayName": "220 Ether",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "ether_220",
+      "referenceName": "220 Ether",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "7.99",
+      "familyShareable": false,
+      "internalID": "BAD9C310-A8DC-5C0A-B9FF-0C18A21DAE2A",
+      "localizations": [
+        {
+          "description": "Credit 450 Ether to your Larenta account.",
+          "displayName": "450 Ether",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "ether_450",
+      "referenceName": "450 Ether",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "12.99",
+      "familyShareable": false,
+      "internalID": "EEC4743B-CC19-5586-A9D5-0A96446BAD6A",
+      "localizations": [
+        {
+          "description": "Credit 900 Ether to your Larenta account.",
+          "displayName": "900 Ether",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "ether_900",
+      "referenceName": "900 Ether",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "24.99",
+      "familyShareable": false,
+      "internalID": "2997B001-0F07-5FFB-8D6A-BEA77F8657B0",
+      "localizations": [
+        {
+          "description": "Credit 2000 Ether to your Larenta account.",
+          "displayName": "2,000 Ether",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "ether_2000",
+      "referenceName": "2000 Ether",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "49.95",
+      "familyShareable": false,
+      "internalID": "6A7FF6ED-5CC2-517A-AD92-CD1015075502",
+      "localizations": [
+        {
+          "description": "Credit 4500 Ether to your Larenta account.",
+          "displayName": "4,500 Ether",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "ether_4500",
+      "referenceName": "4500 Ether",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "119.95",
+      "familyShareable": false,
+      "internalID": "FEBE9C64-5CB7-5B67-815C-FDFA3025AFAA",
+      "localizations": [
+        {
+          "description": "Credit 11000 Ether to your Larenta account.",
+          "displayName": "11,000 Ether",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "ether_11000",
+      "referenceName": "11000 Ether",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "249.95",
+      "familyShareable": false,
+      "internalID": "08111304-4A96-5166-9D9C-95E5B9755062",
+      "localizations": [
+        {
+          "description": "Credit 24000 Ether to your Larenta account.",
+          "displayName": "24,000 Ether",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "ether_24000",
+      "referenceName": "24000 Ether",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "499.95",
+      "familyShareable": false,
+      "internalID": "56BC01FF-CAE0-5BC4-A539-37405118573B",
+      "localizations": [
+        {
+          "description": "Credit 50000 Ether to your Larenta account.",
+          "displayName": "50,000 Ether",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "ether_50000",
+      "referenceName": "50000 Ether",
+      "type": "Consumable"
+    }
+  ],
+  "settings": {
+    "_locale": "en_US",
+    "_storefront": "USA"
+  },
+  "subscriptionGroups": [],
+  "version": {
+    "major": 3,
+    "minor": 0
+  }
+}

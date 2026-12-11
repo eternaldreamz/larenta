@@ -6,6 +6,19 @@
 	};
 	objectVersion = 56;
 	objects = {
+		000000000000000000000040 = { isa = PBXNativeTarget; buildConfigurationList = 000000000000000000000041; buildPhases = (000000000000000000000042, 000000000000000000000043); buildRules = (); dependencies = (000000000000000000000044); name = LarentaTests; productName = LarentaTests; productReference = 000000000000000000000046; productType = "com.apple.product-type.bundle.unit-test"; };
+		000000000000000000000041 = { isa = XCConfigurationList; buildConfigurations = (000000000000000000000047, 000000000000000000000048); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		000000000000000000000042 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (000000000000000000000049); runOnlyForDeploymentPostprocessing = 0; };
+		000000000000000000000043 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (00000000000000000000004A); runOnlyForDeploymentPostprocessing = 0; };
+		000000000000000000000044 = { isa = PBXTargetDependency; target = 000000000000000000000006; targetProxy = 000000000000000000000045; };
+		000000000000000000000045 = { isa = PBXContainerItemProxy; containerPortal = 000000000000000000000001; proxyType = 1; remoteGlobalIDString = 000000000000000000000006; remoteInfo = Larenta; };
+		000000000000000000000046 = { isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = LarentaTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		000000000000000000000047 = { isa = XCBuildConfiguration; name = Debug; buildSettings = { PRODUCT_NAME = LarentaTests; PRODUCT_BUNDLE_IDENTIFIER = game.larenta.world.tests; GENERATE_INFOPLIST_FILE = YES; TARGETED_DEVICE_FAMILY = 1; BUNDLE_LOADER = "$(TEST_HOST)"; TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Larenta.app/Larenta"; }; };
+		000000000000000000000048 = { isa = XCBuildConfiguration; name = Release; buildSettings = { PRODUCT_NAME = LarentaTests; PRODUCT_BUNDLE_IDENTIFIER = game.larenta.world.tests; GENERATE_INFOPLIST_FILE = YES; TARGETED_DEVICE_FAMILY = 1; BUNDLE_LOADER = "$(TEST_HOST)"; TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Larenta.app/Larenta"; }; };
+		000000000000000000000049 = { isa = PBXBuildFile; fileRef = 00000000000000000000004B; };
+		00000000000000000000004B = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LarentaTests/EtherCheckoutTests.swift"; sourceTree = "<group>"; };
+		00000000000000000000004A = { isa = PBXBuildFile; fileRef = 00000000000000000000004C; };
+		00000000000000000000004C = { isa = PBXFileReference; lastKnownFileType = text; path = "LarentaTests/Larenta.storekit"; sourceTree = "<group>"; };
 		000000000000000000000020 = { isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/firebase/firebase-ios-sdk.git"; requirement = { kind = exactVersion; version = 11.15.0; }; };
 		000000000000000000000021 = { isa = XCSwiftPackageProductDependency; package = 000000000000000000000020; productName = FirebaseMessaging; };
 		000000000000000000000022 = { isa = PBXBuildFile; productRef = 000000000000000000000021; };
@@ -35,16 +48,16 @@
 			packageReferences = (000000000000000000000020);
 			projectDirPath = "";
 			projectRoot = "";
-			targets = ("000000000000000000000006");
+			targets = (000000000000000000000006, 000000000000000000000040);
 		};
 		000000000000000000000002 = {
 			isa = "PBXGroup";
-			children = ("000000000000000000000004",00000000000000000000001A, 000000000000000000000026, 000000000000000000000028, 00000000000000000000002C, "000000000000000000000003");
+			children = (00000000000000000000004B, 00000000000000000000004C, "000000000000000000000004",00000000000000000000001A, 000000000000000000000026, 000000000000000000000028, 00000000000000000000002C, "000000000000000000000003");
 			sourceTree = "<group>";
 		};
 		000000000000000000000003 = {
 			isa = "PBXGroup";
-			children = ("000000000000000000000005");
+			children = (000000000000000000000005, 000000000000000000000046);
 			name = "Products";
 			sourceTree = "<group>";
 		};
