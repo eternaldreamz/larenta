@@ -6,6 +6,11 @@ workflows:
     environment:
       xcode: latest
     scripts:
+      - name: Install Firebase client configuration when supplied
+        script: |
+          if [ -n "${GOOGLE_SERVICE_INFO_PLIST_BASE64:-}" ]; then
+            printf '%s' "$GOOGLE_SERVICE_INFO_PLIST_BASE64" | base64 -D > Larenta/GoogleService-Info.plist
+          fi
       - name: Build Larenta for the simulator
         script: |
           set -euo pipefail
@@ -34,6 +39,11 @@ workflows:
         distribution_type: app_store
         bundle_identifier: game.larenta.world
     scripts:
+      - name: Install and check Firebase client configuration
+        script: |
+          set -eu
+          printf '%s' "${GOOGLE_SERVICE_INFO_PLIST_BASE64:?Missing Apple Firebase config}" | base64 -D > Larenta/GoogleService-Info.plist
+          test "$(/usr/libexec/PlistBuddy -c 'Print BUNDLE_ID' Larenta/GoogleService-Info.plist)" = "game.larenta.world"
       - name: Apply distribution signing profiles
         script: xcode-project use-profiles
       - name: Build signed IPA
