@@ -13,12 +13,15 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Test Ether checkout and launch the live game
         run: bash ci/verify-simulator.sh
+      - name: Collect failed StoreKit test evidence
+        if: failure()
+        run: if [ -d StoreKit.xcresult ]; then ditto -c -k --keepParent StoreKit.xcresult StoreKit-result.zip; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -26,3 +29,4 @@ jobs:
           path: |
             launch.png
             Larenta-Simulator.zip
+            StoreKit-result.zip
