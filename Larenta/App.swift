@@ -32,6 +32,7 @@ final class GameController: UIViewController, WKNavigationDelegate {
         let configuration = WKWebViewConfiguration()
         configuration.allowsInlineMediaPlayback = true
         configuration.applicationNameForUserAgent = "LarentaIOS/1"
+        configuration.limitsNavigationsToAppBoundDomains = true
         configuration.userContentController.addScriptMessageHandler(store, contentWorld: .page, name: "larentaStore")
         webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = self
@@ -60,6 +61,44 @@ final class GameController: UIViewController, WKNavigationDelegate {
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         openGame()
     }
+
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        guard action.targetFrame?.isMainFrame != false, let url = action.request.url else {
+            decisionHandler(.allow); return
+        }
+        if url.scheme == "https", url.host == gameURL.host, url.port == nil || url.port == 443 {
+            if action.targetFrame == nil { webView.load(action.request); decisionHandler(.cancel) }
+            else { decisionHandler(.allow) }
+            return
+        }
+        if url.scheme == "https", action.navigationType == .linkActivated {
+            UIApplication.shared.open(url)
+        }
+        decisionHandler(.cancel)
+    }
+
+    #if targetEnvironment(simulator)
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard ProcessInfo.processInfo.arguments.contains("--verify-game-login") else { return }
+        Task { @MainActor in
+            let probe = """
+            location.origin === 'https://game.larenta.world' &&
+            !!navigator.serviceWorker && !!window.caches &&
+            !!document.querySelector('#auth-form #password') &&
+            document.querySelector('#auth-form').getBoundingClientRect().width > 0
+            """
+            for _ in 0..<90 {
+                if let ready = try? await webView.evaluateJavaScript(probe) as? Bool, ready {
+                    let marker = FileManager.default.temporaryDirectory.appendingPathComponent("larenta-login-ready")
+                    try? Data("ready".utf8).write(to: marker, options: .atomic)
+                    return
+                }
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+            }
+        }
+    }
+    #endif
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!,
                  withError error: Error) {

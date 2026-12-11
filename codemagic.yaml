@@ -22,9 +22,14 @@ workflows:
           xcrun simctl boot "$DEVICE" || xcrun simctl list devices booted | grep -F "$DEVICE"
           xcrun simctl bootstatus "$DEVICE" -b
           xcrun simctl install "$DEVICE" build/Build/Products/Debug-iphonesimulator/Larenta.app
-          xcrun simctl launch "$DEVICE" game.larenta.world
-          sleep 12
+          xcrun simctl launch "$DEVICE" game.larenta.world --verify-game-login
+          DATA="$(xcrun simctl get_app_container "$DEVICE" game.larenta.world data)"
+          for attempt in {1..100}; do
+            [ -f "$DATA/tmp/larenta-login-ready" ] && break
+            sleep 2
+          done
           xcrun simctl io "$DEVICE" screenshot launch.png
+          test -f "$DATA/tmp/larenta-login-ready"
           ditto -c -k --keepParent build/Build/Products/Debug-iphonesimulator/Larenta.app Larenta-Simulator.zip
     artifacts:
       - Larenta-Simulator.zip

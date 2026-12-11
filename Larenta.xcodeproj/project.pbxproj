@@ -123,6 +123,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = game.larenta.world;
 				PRODUCT_NAME = "Larenta";
 				GENERATE_INFOPLIST_FILE = "YES";
+				INFOPLIST_FILE = "Larenta-Info.plist";
 				INFOPLIST_KEY_UILaunchScreen_Generation = "YES";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				TARGETED_DEVICE_FAMILY = "1";
@@ -141,6 +142,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = game.larenta.world;
 				PRODUCT_NAME = "Larenta";
 				GENERATE_INFOPLIST_FILE = "YES";
+				INFOPLIST_FILE = "Larenta-Info.plist";
 				INFOPLIST_KEY_UILaunchScreen_Generation = "YES";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				TARGETED_DEVICE_FAMILY = "1";
