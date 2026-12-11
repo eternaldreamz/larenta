@@ -4,6 +4,13 @@ import XCTest
 @testable import Larenta
 
 final class EtherCheckoutTests: XCTestCase {
+    func testGameOriginSelection() {
+        XCTAssertEqual(GameOrigin.select(defaultHost: GameOrigin.live, sandbox: true), GameOrigin.staging)
+        XCTAssertEqual(GameOrigin.select(defaultHost: GameOrigin.live, sandbox: false), GameOrigin.live)
+        XCTAssertEqual(GameOrigin.select(defaultHost: GameOrigin.staging, sandbox: false), GameOrigin.staging)
+        XCTAssertEqual(GameOrigin.select(defaultHost: "unexpected.example", sandbox: false), GameOrigin.live)
+    }
+
     @MainActor func testEtherCatalogAndInterruptedDelivery() async throws {
         let session = try SKTestSession(configurationFileNamed: "Larenta")
         session.resetToDefaultState()

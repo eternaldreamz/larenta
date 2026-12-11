@@ -1,11 +1,26 @@
 import UIKit
 import WebKit
+import StoreKit
 
 enum GameOrigin {
-    static let host: String = {
-        let domains = Bundle.main.object(forInfoDictionaryKey: "WKAppBoundDomains") as? [String]
-        return domains == ["survive.eternaldreamz.co"] ? "survive.eternaldreamz.co" : "game.larenta.world"
-    }()
+    static let live = "game.larenta.world"
+    static let staging = "survive.eternaldreamz.co"
+    static func select(defaultHost: String?, sandbox: Bool) -> String {
+        defaultHost == staging || sandbox ? staging : live
+    }
+
+    static func launchHost() async -> String {
+        let configured = Bundle.main.object(forInfoDictionaryKey: "LarentaDefaultHost") as? String
+        #if !DEBUG && !targetEnvironment(simulator)
+        // A signed sandbox installation must use the isolated account server
+        // before any player logs in or requests a StoreKit product.
+        if let result = try? await AppTransaction.shared,
+           case .verified(let transaction) = result {
+            return select(defaultHost: configured, sandbox: transaction.environment == .sandbox)
+        }
+        #endif
+        return select(defaultHost: configured, sandbox: false)
+    }
 }
 
 @main
@@ -28,7 +43,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
 }
 
 final class GameController: UIViewController, WKNavigationDelegate {
-    private let gameURL = URL(string: "https://\(GameOrigin.host)")!
+    private var gameURL: URL?
     private var webView: WKWebView!
     private let store = StoreBridge()
     override var prefersStatusBarHidden: Bool { true }
@@ -58,11 +73,16 @@ final class GameController: UIViewController, WKNavigationDelegate {
             webView.leadingAnchor.constraint(equalTo: safe.leadingAnchor),
             webView.trailingAnchor.constraint(equalTo: safe.trailingAnchor)
         ])
-        openGame()
+        Task { @MainActor in
+            let host = await GameOrigin.launchHost()
+            gameURL = URL(string: "https://\(host)")
+            store.allowedHost = host
+            openGame()
+        }
     }
 
     private func openGame() {
-        webView.load(URLRequest(url: gameURL))
+        if let gameURL { webView.load(URLRequest(url: gameURL)) }
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
@@ -74,7 +94,7 @@ final class GameController: UIViewController, WKNavigationDelegate {
         guard action.targetFrame?.isMainFrame != false, let url = action.request.url else {
             decisionHandler(.allow); return
         }
-        if url.scheme == "https", url.host == gameURL.host, url.port == nil || url.port == 443 {
+        if let gameURL, url.scheme == "https", url.host == gameURL.host, url.port == nil || url.port == 443 {
             if action.targetFrame == nil { webView.load(action.request); decisionHandler(.cancel) }
             else { decisionHandler(.allow) }
             return

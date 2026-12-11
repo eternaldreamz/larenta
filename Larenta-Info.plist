@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>WKAppBoundDomains</key><array><string>$(LARENTA_GAME_HOST)</string></array>
+  <key>LarentaDefaultHost</key><string>$(LARENTA_GAME_HOST)</string>
+  <key>WKAppBoundDomains</key><array><string>game.larenta.world</string><string>survive.eternaldreamz.co</string></array>
   <key>UISupportedInterfaceOrientations</key><array>
     <string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string>
   </array>

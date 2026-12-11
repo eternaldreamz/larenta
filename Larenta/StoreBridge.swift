@@ -6,6 +6,7 @@ final class StoreBridge: NSObject, WKScriptMessageHandlerWithReply {
     private var deliveries: [String: Transaction] = [:]
     private var listener: Task<Void, Never>?
     weak var webView: WKWebView?
+    var allowedHost: String?
 
     func listen() {
         listener = Task { [weak self] in
@@ -31,7 +32,7 @@ final class StoreBridge: NSObject, WKScriptMessageHandlerWithReply {
                                replyHandler: @escaping (Any?, String?) -> Void) {
         let origin = message.frameInfo.securityOrigin
         guard message.frameInfo.isMainFrame, origin.protocol == "https",
-              origin.host == GameOrigin.host, [0,443].contains(origin.port),
+              origin.host == allowedHost, [0,443].contains(origin.port),
               let data = message.body as? [String: Any], let method = data["method"] as? String else {
             replyHandler(nil, "Unavailable origin or request."); return
         }
@@ -65,6 +66,15 @@ final class StoreBridge: NSObject, WKScriptMessageHandlerWithReply {
                         }
                         replyHandler(pending, nil); return
                     }
+                    #if !DEBUG && !targetEnvironment(simulator)
+                    guard case .verified(let installation) = try await AppTransaction.shared else {
+                        replyHandler(nil, "Apple could not verify this installation. Try again."); return
+                    }
+                    let storeHost = installation.environment == .sandbox ? GameOrigin.staging : GameOrigin.live
+                    guard allowedHost == storeHost else {
+                        replyHandler(nil, "Reopen Larenta before buying Ether so the correct game server is selected."); return
+                    }
+                    #endif
                     guard let id = data["id"] as? String,
                           let product = try await Product.products(for: [id]).first,
                           product.type == .consumable else {
