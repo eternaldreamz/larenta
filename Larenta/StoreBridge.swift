@@ -11,7 +11,7 @@ final class StoreBridge: NSObject, WKScriptMessageHandlerWithReply {
         listener = Task { [weak self] in
             for await update in Transaction.updates {
                 guard case .verified = update else { continue }
-                self?.webView?.evaluateJavaScript("window.dispatchEvent(new Event('larenta-ios-recover'))")
+                self?.webView?.evaluateJavaScript("window.dispatchEvent(new Event('larenta-ios-recover'))", completionHandler: nil)
             }
         }
     }
