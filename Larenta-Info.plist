@@ -7,6 +7,7 @@
   <key>CFBundleURLTypes</key><array><dict>
     <key>CFBundleURLSchemes</key><array><string>com.googleusercontent.apps.672243992561-3ogrgbjpej5gedt25nlhcp5aea26m6os</string></array>
   </dict></array>
+  <key>CADisableMinimumFrameDurationOnPhone</key><true/>
   <key>LarentaDefaultHost</key><string>$(LARENTA_GAME_HOST)</string>
   <key>WKAppBoundDomains</key><array><string>game.larenta.world</string><string>survive.eternaldreamz.co</string></array>
   <key>UISupportedInterfaceOrientations</key><array>

@@ -16,11 +16,12 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
 
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        GameNotifications.shared.configure()
         let window = UIWindow(frame: UIScreen.main.bounds)
         window.rootViewController = GameController()
         self.window = window
         window.makeKeyAndVisible()
+        // Start the game request before initializing the push SDK on the main thread.
+        GameNotifications.shared.configure()
         return true
     }
 
@@ -61,6 +62,9 @@ final class GameController: UIViewController, WKNavigationDelegate {
         GameNotifications.shared.changed = { [weak self] in
             self?.webView.evaluateJavaScript("window.dispatchEvent(new Event('larenta-ios-notifications'))")
         }
+        // The game handles movement and pickup drags. Deliver their first touch immediately.
+        webView.scrollView.delaysContentTouches = false
+        webView.scrollView.bounces = false
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(webView)
