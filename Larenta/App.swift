@@ -17,16 +17,30 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         let window = UIWindow(frame: UIScreen.main.bounds)
-        window.rootViewController = GameController()
         self.window = window
+        #if targetEnvironment(simulator)
+        if ProcessInfo.processInfo.arguments.contains("--verify-game-login") {
+            UserDefaults.standard.removeObject(forKey: "larenta.welcome.v1")
+        }
+        #endif
+        if UserDefaults.standard.bool(forKey: "larenta.welcome.v1") {
+            window.rootViewController = GameController()
+        } else {
+            let welcome = WelcomeController()
+            welcome.accept = { [weak window] in
+                UserDefaults.standard.set(true, forKey: "larenta.welcome.v1")
+                window?.rootViewController = GameController()
+                GameAppEvents.shared.active()
+            }
+            window.rootViewController = welcome
+        }
         window.makeKeyAndVisible()
-        // Start the game request before initializing the push SDK on the main thread.
         GameNotifications.shared.configure()
         return true
     }
 
     func applicationDidBecomeActive(_ application: UIApplication) {
-        GameAppEvents.shared.active()
+        if window?.rootViewController is GameController { GameAppEvents.shared.active() }
         GameNotifications.shared.refreshSoundsIfEnabled()
     }
 
@@ -38,6 +52,48 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         GameNotifications.shared.receivedAPNsToken(deviceToken)
     }
+}
+
+private final class WelcomeController: UIViewController, WKNavigationDelegate {
+    var accept: (() -> Void)?
+    private let page = Bundle.main.url(forResource: "welcome", withExtension: "html", subdirectory: "Welcome")!
+    override var prefersStatusBarHidden: Bool { true }
+
+    override func loadView() {
+        let intro = WKWebView()
+        intro.navigationDelegate = self
+        intro.scrollView.contentInsetAdjustmentBehavior = .never
+        intro.isOpaque = false
+        intro.backgroundColor = .black
+        view = intro
+        intro.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        webView.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        guard let url = action.request.url else { decisionHandler(.cancel); return }
+        if url == page { decisionHandler(.allow); return }
+        decisionHandler(.cancel)
+        guard action.sourceFrame.isMainFrame, webView.url == page else { return }
+        if url.absoluteString == "larenta-welcome://accept" {
+            accept?()
+            accept = nil
+        } else if url.scheme == "https", ["larenta.world", "www.apple.com"].contains(url.host ?? "") {
+            UIApplication.shared.open(url)
+        }
+    }
+
+    #if targetEnvironment(simulator)
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard ProcessInfo.processInfo.arguments.contains("--verify-game-login") else { return }
+        webView.evaluateJavaScript("if (document.querySelectorAll('nav a').length === 4) document.querySelector('.play').click()",
+                                   completionHandler: nil)
+    }
+    #endif
 }
 
 final class GameController: UIViewController, WKNavigationDelegate {
