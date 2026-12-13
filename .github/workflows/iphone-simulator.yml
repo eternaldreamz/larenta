@@ -5,6 +5,7 @@ on:
     paths:
       - 'ci/verify-simulator.sh'
       - 'ci/TestFlight.xcconfig'
+      - 'ci/install-meta.sh'
       - 'Larenta/**'
       - 'Larenta-Info.plist'
       - 'LarentaTests/**'
@@ -20,6 +21,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: Install Meta SDK
+        run: bash ci/install-meta.sh
       - name: Compile the distribution app for iPhone
         run: xcodebuild -quiet -project Larenta.xcodeproj -scheme Larenta -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
       - name: Test Ether checkout and launch the TestFlight game server

@@ -43,6 +43,9 @@ final class StoreBridge: NSObject, WKScriptMessageHandlerWithReply {
         Task { @MainActor in
             do {
                 switch method {
+                case "metaEvent":
+                    if let name = data["name"] as? String { GameAppEvents.shared.gameplayEvent(name) }
+                    replyHandler(true, nil)
                 case "pushStatus":
                     replyHandler(await GameNotifications.shared.status(), nil)
                 case "pushEnabled":
@@ -94,12 +97,81 @@ final class StoreBridge: NSObject, WKScriptMessageHandlerWithReply {
                     guard let id = data["transactionId"] as? String, let transaction = deliveries[id] else {
                         replyHandler(nil, "Transaction unavailable."); return
                     }
-                    await transaction.finish()
                     deliveries.removeValue(forKey: id)
+                    await transaction.finish()
+                    GameAppEvents.shared.settled(transaction)
                     replyHandler(true, nil)
                 default: replyHandler(nil, "Unknown iOS command.")
                 }
             } catch { replyHandler(nil, error.localizedDescription) }
+        }
+    }
+}
+import AppTrackingTransparency
+import FBSDKCoreKit
+import UIKit
+
+@MainActor
+final class GameAppEvents {
+    static let shared = GameAppEvents()
+    private var initialized = false
+    private var requesting = false
+    private var inWorld = false
+    private var reportedWorld = false
+    private var authorized: Bool { ATTrackingManager.trackingAuthorizationStatus == .authorized }
+
+    func active() {
+        guard UIApplication.shared.applicationState == .active,
+              let token = Bundle.main.object(forInfoDictionaryKey: "FacebookClientToken") as? String,
+              !token.isEmpty else { return }
+        if ATTrackingManager.trackingAuthorizationStatus == .notDetermined {
+            guard !requesting else { return }
+            requesting = true
+            ATTrackingManager.requestTrackingAuthorization { _ in
+                Task { @MainActor in
+                    self.requesting = false
+                    if ATTrackingManager.trackingAuthorizationStatus != .notDetermined { self.active() }
+                }
+            }
+            return
+        }
+        Settings.shared.isAdvertiserIDCollectionEnabled = authorized
+        if #unavailable(iOS 17) { Settings.shared.isAdvertiserTrackingEnabled = authorized }
+        guard authorized else { reportedWorld = false; return }
+        if !initialized {
+            Settings.shared.isAutoLogAppEventsEnabled = false
+            _ = ApplicationDelegate.shared.application(UIApplication.shared, didFinishLaunchingWithOptions: nil)
+            initialized = true
+        }
+        AppEvents.shared.activateApp()
+        reportWorldIfNeeded()
+    }
+
+    private func reportWorldIfNeeded() {
+        guard inWorld, !reportedWorld, initialized, authorized else { return }
+        AppEvents.shared.logEvent(AppEvents.Name("world_enter"))
+        reportedWorld = true
+    }
+
+    func gameplayEvent(_ name: String) {
+        switch name {
+        case "world_enter": inWorld = true; reportWorldIfNeeded()
+        case "world_exit": inWorld = false; reportedWorld = false
+        case "register" where initialized && authorized:
+            AppEvents.shared.logEvent(.completedRegistration)
+        case "view_ether" where initialized && authorized:
+            AppEvents.shared.logEvent(.viewedContent, parameters: [.contentType: "ether_store"])
+        default: break
+        }
+    }
+
+    func settled(_ transaction: StoreKit.Transaction) {
+        guard initialized, authorized, let price = transaction.price, let currency = transaction.currency?.identifier else { return }
+        let parameters: [AppEvents.ParameterName: Any] = [.contentID: transaction.productID]
+        if transaction.environment == .production {
+            AppEvents.shared.logPurchase(amount: NSDecimalNumber(decimal: price).doubleValue, currency: currency, parameters: parameters)
+        } else {
+            AppEvents.shared.logEvent(AppEvents.Name("sandbox_purchase_verified"), parameters: parameters)
         }
     }
 }

@@ -26,6 +26,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
     func applicationDidBecomeActive(_ application: UIApplication) {
+        GameAppEvents.shared.active()
         GameNotifications.shared.refreshSoundsIfEnabled()
     }
 
@@ -54,6 +55,13 @@ final class GameController: UIViewController, WKNavigationDelegate {
         configuration.applicationNameForUserAgent = "LarentaIOS/1"
         configuration.limitsNavigationsToAppBoundDomains = true
         configuration.userContentController.addScriptMessageHandler(store, contentWorld: .page, name: "larentaStore")
+        let events = """
+        const report = name => window.webkit.messageHandlers.larentaStore.postMessage({method:'metaEvent', name}).catch(() => {});
+        window.addEventListener('larenta-gameplay-ready', e => report(e.detail === true ? 'world_enter' : 'world_exit'));
+        window.addEventListener('larenta-buy-ether-view', () => report('view_ether'));
+        window.addEventListener('larenta-registration-completed', () => report('register'));
+        """
+        configuration.userContentController.addUserScript(WKUserScript(source: "(()=>{"+events+"})()", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let google = GoogleLogin()
         google.presenter = self
         let loginWorld = WKContentWorld.world(name: "LarentaGoogleLogin")

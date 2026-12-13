@@ -13,6 +13,11 @@ workflows:
         distribution_type: app_store
         bundle_identifier: game.larenta.world
     scripts:
+      - name: Install Meta SDK and app client configuration
+        script: |
+          set -eu
+          : "${META_CLIENT_TOKEN:?Configure the Larenta Meta client token}"
+          bash ci/install-meta.sh
       - name: Install and check Firebase client configuration
         script: |
           set -eu
