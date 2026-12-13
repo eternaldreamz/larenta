@@ -1,10 +1,13 @@
 import StoreKit
 import WebKit
+import UIKit
 
 @MainActor
 final class StoreBridge: NSObject, WKScriptMessageHandlerWithReply {
     private var deliveries: [String: Transaction] = [:]
     private var listener: Task<Void, Never>?
+    private var checkoutOpen = false
+    private var offers: [String: Product] = [:]
     weak var webView: WKWebView?
     var allowedHost: String?
 
@@ -55,6 +58,10 @@ final class StoreBridge: NSObject, WKScriptMessageHandlerWithReply {
                 case "products":
                     let ids = data["ids"] as? [String] ?? []
                     let products = try await Product.products(for: Array(ids.prefix(32)))
+                    for id in ids { offers.removeValue(forKey: id) }
+                    for product in products where product.type == .consumable {
+                        offers[product.id] = product
+                    }
                     replyHandler(products.filter { $0.type == .consumable }.map {
                         ["id": $0.id, "price": $0.displayPrice]
                     }, nil)
@@ -69,6 +76,17 @@ final class StoreBridge: NSObject, WKScriptMessageHandlerWithReply {
                         }
                         replyHandler(pending, nil); return
                     }
+                    guard !checkoutOpen else {
+                        replyHandler(nil, "An Apple checkout is already open."); return
+                    }
+                    checkoutOpen = true
+                    defer { checkoutOpen = false }
+                    guard AppStore.canMakePayments else {
+                        replyHandler(nil, "In-app purchases are restricted on this iPhone. Check Screen Time settings."); return
+                    }
+                    guard let id = data["id"] as? String, let product = offers[id] else {
+                        replyHandler(nil, "Refresh App Store prices and tap the item again."); return
+                    }
                     #if !DEBUG && !targetEnvironment(simulator)
                     guard case .verified(let installation) = try await AppTransaction.shared else {
                         replyHandler(nil, "Apple could not verify this installation. Try again."); return
@@ -78,12 +96,16 @@ final class StoreBridge: NSObject, WKScriptMessageHandlerWithReply {
                         replyHandler(nil, "This Apple purchase environment cannot buy Ether on this server. You can continue playing."); return
                     }
                     #endif
-                    guard let id = data["id"] as? String,
-                          let product = try await Product.products(for: [id]).first,
-                          product.type == .consumable else {
-                        replyHandler(nil, "This Ether pack is unavailable."); return
+                    let options: Set<Product.PurchaseOption> = [.appAccountToken(account)]
+                    let purchase: Product.PurchaseResult
+                    if #available(iOS 18.2, *), let presenter = webView?.window?.rootViewController {
+                        purchase = try await product.purchase(confirmIn: presenter, options: options)
+                    } else if #available(iOS 17, *), let scene = webView?.window?.windowScene {
+                        purchase = try await product.purchase(confirmIn: scene, options: options)
+                    } else {
+                        purchase = try await product.purchase(options: options)
                     }
-                    switch try await product.purchase(options: [.appAccountToken(account)]) {
+                    switch purchase {
                     case .success(let result):
                         guard let entry = evidence(result, account: account) else {
                             replyHandler(nil, "Apple purchase verification is pending."); return
@@ -109,7 +131,6 @@ final class StoreBridge: NSObject, WKScriptMessageHandlerWithReply {
 }
 import AppTrackingTransparency
 import FBSDKCoreKit
-import UIKit
 
 @MainActor
 final class GameAppEvents {
