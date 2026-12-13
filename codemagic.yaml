@@ -23,7 +23,12 @@ workflows:
       - name: Apply distribution signing profiles
         script: xcode-project use-profiles
       - name: Build signed IPA
-        script: xcode-project build-ipa --project Larenta.xcodeproj --scheme Larenta
+        script: |
+          set -eu
+          export XCODE_XCCONFIG_FILE="$PWD/ci/TestFlight.xcconfig"
+          xcode-project build-ipa --project Larenta.xcodeproj --scheme Larenta
+          unzip -p build/ios/ipa/*.ipa Payload/Larenta.app/Info.plist > "$TMPDIR/larenta-ipa-info.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print LarentaDefaultHost' "$TMPDIR/larenta-ipa-info.plist")" = "survive.eternaldreamz.co"
     artifacts:
       - build/ios/ipa/*.ipa
     publishing:

@@ -109,7 +109,7 @@ final class GameController: UIViewController, WKNavigationDelegate {
         guard ProcessInfo.processInfo.arguments.contains("--verify-game-login") else { return }
         Task { @MainActor in
             let probe = """
-            location.origin === 'https://game.larenta.world' &&
+            location.origin === 'https://\(gameURL?.host ?? "")' &&
             !!navigator.serviceWorker && !!window.caches &&
             !!document.querySelector('#auth-form #password') &&
             document.querySelector('#auth-form').getBoundingClientRect().width > 0
