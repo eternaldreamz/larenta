@@ -25,6 +25,10 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         return true
     }
 
+    func applicationDidBecomeActive(_ application: UIApplication) {
+        GameNotifications.shared.refreshSoundsIfEnabled()
+    }
+
     func application(_ app: UIApplication, open url: URL,
                      options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
         GIDSignIn.sharedInstance.handle(url)
@@ -46,6 +50,7 @@ final class GameController: UIViewController, WKNavigationDelegate {
         view.backgroundColor = .black
         let configuration = WKWebViewConfiguration()
         configuration.allowsInlineMediaPlayback = true
+        configuration.mediaTypesRequiringUserActionForPlayback = []
         configuration.applicationNameForUserAgent = "LarentaIOS/1"
         configuration.limitsNavigationsToAppBoundDomains = true
         configuration.userContentController.addScriptMessageHandler(store, contentWorld: .page, name: "larentaStore")

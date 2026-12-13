@@ -1,3 +1,4 @@
+import CryptoKit
 import FirebaseCore
 import FirebaseMessaging
 import UIKit
@@ -9,6 +10,40 @@ final class GameNotifications: NSObject, MessagingDelegate, UNUserNotificationCe
     private let defaults = UserDefaults.standard
     private(set) var token = ""
     private(set) var configured = false
+
+    private var refreshingSounds = false
+
+    @MainActor func refreshSoundsIfEnabled() {
+        guard configured, defaults.bool(forKey: "pushEnabled"), !refreshingSounds else { return }
+        refreshingSounds = true
+        Task {
+            defer { refreshingSounds = false }
+            let configuredHost = Bundle.main.object(forInfoDictionaryKey: "LarentaDefaultHost") as? String
+            let host = GameOrigin.select(defaultHost: configuredHost)
+            guard let base = URL(string: "https://\(host)/api/push/"),
+                  let (manifest, response) = try? await URLSession.shared.data(from: base.appendingPathComponent("sounds")),
+                  (response as? HTTPURLResponse)?.statusCode == 200,
+                  let ids = try? JSONDecoder().decode([String].self, from: manifest),
+                  let library = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first else { return }
+            let directory = library.appendingPathComponent("Sounds", isDirectory: true)
+            do { try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true) }
+            catch { return }
+            for id in ids.prefix(32) {
+                guard id.utf8.count == 64, id.allSatisfy({ "0123456789abcdef".contains($0) }) else { continue }
+                let destination = directory.appendingPathComponent(id + ".wav")
+                guard !FileManager.default.fileExists(atPath: destination.path),
+                      let (wav, response) = try? await URLSession.shared.data(from: base.appendingPathComponent("sound/" + id)),
+                      (response as? HTTPURLResponse)?.statusCode == 200, wav.count <= 256 * 1024,
+                      SHA256.hash(data: wav).map({ String(format: "%02x", $0) }).joined() == id else { continue }
+                try? wav.write(to: destination, options: .atomic)
+            }
+        }
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler(notification.request.content.sound == nil ? [] : [.sound])
+    }
 
     func configure() {
         guard let path = Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist"),
@@ -51,6 +86,7 @@ final class GameNotifications: NSObject, MessagingDelegate, UNUserNotificationCe
         }
         defaults.set(enabled && allowed, forKey: "pushEnabled")
         defaults.set(enabled && allowed && offers, forKey: "pushOffers")
+        refreshSoundsIfEnabled()
         changed?()
         return allowed
     }
