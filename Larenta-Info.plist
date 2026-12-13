@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
+  <key>ITSAppUsesNonExemptEncryption</key><false/>
   <key>GIDClientID</key><string>672243992561-3ogrgbjpej5gedt25nlhcp5aea26m6os.apps.googleusercontent.com</string>
   <key>GIDServerClientID</key><string>672243992561-lim00jofntbghs8at6iahpbtcop3rmv8.apps.googleusercontent.com</string>
   <key>CFBundleURLTypes</key><array><dict>
