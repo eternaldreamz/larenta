@@ -72,7 +72,7 @@ final class StoreBridge: NSObject, WKScriptMessageHandlerWithReply {
                     }
                     let storeHost = installation.environment == .sandbox ? GameOrigin.staging : GameOrigin.live
                     guard allowedHost == storeHost else {
-                        replyHandler(nil, "Reopen Larenta before buying Ether so the correct game server is selected."); return
+                        replyHandler(nil, "This Apple purchase environment cannot buy Ether on this server. You can continue playing."); return
                     }
                     #endif
                     guard let id = data["id"] as? String,

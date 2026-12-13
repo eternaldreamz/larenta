@@ -1,25 +1,11 @@
 import UIKit
 import WebKit
-import StoreKit
 
 enum GameOrigin {
     static let live = "game.larenta.world"
     static let staging = "survive.eternaldreamz.co"
-    static func select(defaultHost: String?, sandbox: Bool) -> String {
-        defaultHost == staging || sandbox ? staging : live
-    }
-
-    static func launchHost() async -> String {
-        let configured = Bundle.main.object(forInfoDictionaryKey: "LarentaDefaultHost") as? String
-        #if !DEBUG && !targetEnvironment(simulator)
-        // A signed sandbox installation must use the isolated account server
-        // before any player logs in or requests a StoreKit product.
-        if let result = try? await AppTransaction.shared,
-           case .verified(let transaction) = result {
-            return select(defaultHost: configured, sandbox: transaction.environment == .sandbox)
-        }
-        #endif
-        return select(defaultHost: configured, sandbox: false)
+    static func select(defaultHost: String?) -> String {
+        defaultHost == staging ? staging : live
     }
 }
 
@@ -73,12 +59,11 @@ final class GameController: UIViewController, WKNavigationDelegate {
             webView.leadingAnchor.constraint(equalTo: safe.leadingAnchor),
             webView.trailingAnchor.constraint(equalTo: safe.trailingAnchor)
         ])
-        Task { @MainActor in
-            let host = await GameOrigin.launchHost()
-            gameURL = URL(string: "https://\(host)")
-            store.allowedHost = host
-            openGame()
-        }
+        let configured = Bundle.main.object(forInfoDictionaryKey: "LarentaDefaultHost") as? String
+        let host = GameOrigin.select(defaultHost: configured)
+        gameURL = URL(string: "https://\(host)")
+        store.allowedHost = host
+        openGame()
     }
 
     private func openGame() {

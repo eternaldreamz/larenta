@@ -5,10 +5,10 @@ import XCTest
 
 final class EtherCheckoutTests: XCTestCase {
     func testGameOriginSelection() {
-        XCTAssertEqual(GameOrigin.select(defaultHost: GameOrigin.live, sandbox: true), GameOrigin.staging)
-        XCTAssertEqual(GameOrigin.select(defaultHost: GameOrigin.live, sandbox: false), GameOrigin.live)
-        XCTAssertEqual(GameOrigin.select(defaultHost: GameOrigin.staging, sandbox: false), GameOrigin.staging)
-        XCTAssertEqual(GameOrigin.select(defaultHost: "unexpected.example", sandbox: false), GameOrigin.live)
+        XCTAssertEqual(GameOrigin.select(defaultHost: nil), GameOrigin.live)
+        XCTAssertEqual(GameOrigin.select(defaultHost: GameOrigin.live), GameOrigin.live)
+        XCTAssertEqual(GameOrigin.select(defaultHost: GameOrigin.staging), GameOrigin.staging)
+        XCTAssertEqual(GameOrigin.select(defaultHost: "unexpected.example"), GameOrigin.live)
     }
 
     @MainActor func testEtherCatalogAndInterruptedDelivery() async throws {
