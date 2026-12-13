@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
+  <key>GIDClientID</key><string>672243992561-3ogrgbjpej5gedt25nlhcp5aea26m6os.apps.googleusercontent.com</string>
+  <key>GIDServerClientID</key><string>672243992561-lim00jofntbghs8at6iahpbtcop3rmv8.apps.googleusercontent.com</string>
+  <key>CFBundleURLTypes</key><array><dict>
+    <key>CFBundleURLSchemes</key><array><string>com.googleusercontent.apps.672243992561-3ogrgbjpej5gedt25nlhcp5aea26m6os</string></array>
+  </dict></array>
   <key>LarentaDefaultHost</key><string>$(LARENTA_GAME_HOST)</string>
   <key>WKAppBoundDomains</key><array><string>game.larenta.world</string><string>survive.eternaldreamz.co</string></array>
   <key>UISupportedInterfaceOrientations</key><array>

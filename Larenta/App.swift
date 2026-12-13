@@ -1,3 +1,4 @@
+import GoogleSignIn
 import UIKit
 import WebKit
 
@@ -23,6 +24,11 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         return true
     }
 
+    func application(_ app: UIApplication, open url: URL,
+                     options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
+        GIDSignIn.sharedInstance.handle(url)
+    }
+
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         GameNotifications.shared.receivedAPNsToken(deviceToken)
     }
@@ -42,6 +48,12 @@ final class GameController: UIViewController, WKNavigationDelegate {
         configuration.applicationNameForUserAgent = "LarentaIOS/1"
         configuration.limitsNavigationsToAppBoundDomains = true
         configuration.userContentController.addScriptMessageHandler(store, contentWorld: .page, name: "larentaStore")
+        let google = GoogleLogin()
+        google.presenter = self
+        let loginWorld = WKContentWorld.world(name: "LarentaGoogleLogin")
+        configuration.userContentController.addScriptMessageHandler(google, contentWorld: loginWorld, name: "googleLogin")
+        configuration.userContentController.addUserScript(WKUserScript(source: GoogleLogin.script,
+            injectionTime: .atDocumentStart, forMainFrameOnly: true, in: loginWorld))
         webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = self
         store.webView = webView
@@ -62,6 +74,7 @@ final class GameController: UIViewController, WKNavigationDelegate {
         let configured = Bundle.main.object(forInfoDictionaryKey: "LarentaDefaultHost") as? String
         let host = GameOrigin.select(defaultHost: configured)
         gameURL = URL(string: "https://\(host)")
+        google.allowedHost = host
         store.allowedHost = host
         openGame()
     }
@@ -121,4 +134,83 @@ final class GameController: UIViewController, WKNavigationDelegate {
         alert.addAction(UIAlertAction(title: "Retry", style: .default) { [weak self] _ in self?.openGame() })
         present(alert, animated: true)
     }
+}
+
+@MainActor
+private final class GoogleLogin: NSObject, WKScriptMessageHandlerWithReply {
+    weak var presenter: UIViewController?
+    var allowedHost: String?
+    private var signingIn = false
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
+                               replyHandler: @escaping (Any?, String?) -> Void) {
+        let origin = message.frameInfo.securityOrigin
+        guard message.frameInfo.isMainFrame, origin.protocol == "https",
+              origin.host == allowedHost, [0, 443].contains(origin.port),
+              let nonce = message.body as? String, nonce.utf8.count == 43,
+              nonce.range(of: "^[A-Za-z0-9_-]+$", options: .regularExpression) != nil,
+              let presenter, !signingIn else {
+            replyHandler(nil, "Google sign-in is unavailable. Please try again.")
+            return
+        }
+        signingIn = true
+        Task { @MainActor in
+            defer { signingIn = false }
+            do {
+                let result = try await GIDSignIn.sharedInstance.signIn(withPresenting: presenter,
+                    hint: nil, additionalScopes: nil, nonce: nonce)
+                guard let token = result.user.idToken?.tokenString else {
+                    replyHandler(nil, "Google did not return a sign-in token.")
+                    return
+                }
+                replyHandler(token, nil)
+            } catch {
+                if (error as NSError).code == GIDSignInError.canceled.rawValue {
+                    replyHandler(NSNull(), nil)
+                } else {
+                    replyHandler(nil, "Google sign-in could not be completed. Please try again.")
+                }
+            }
+        }
+    }
+
+    // The live login form is rendered after launch. Capture its existing button across redraws.
+    // The isolated script keeps the token exchange and the challenge cookie in the same web view.
+    static let script = """
+    (() => {
+      let pending = false;
+      async function post(path, body) {
+        const response = await fetch(path, {
+          method: 'POST', credentials: 'same-origin', redirect: 'error',
+          headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.message || result.error || 'Google sign-in failed.');
+        return result;
+      }
+      document.addEventListener('click', async event => {
+        const button = event.target.closest?.('#auth-form .google-sign-in');
+        if (!event.isTrusted || !button || button.disabled) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (pending) return;
+        pending = true;
+        button.disabled = true;
+        const warning = button.form.querySelector('[role="alert"]');
+        if (warning) warning.textContent = '';
+        try {
+          const {nonce} = await post('/api/google/challenge', {});
+          const token = await window.webkit.messageHandlers.googleLogin.postMessage(nonce);
+          if (!token) return;
+          await post('/api/auth/sign-in/social', {provider: 'google', idToken: {token, nonce}});
+          location.reload();
+        } catch (error) {
+          if (warning) warning.textContent = error.message || 'Google sign-in failed. Please try again.';
+        } finally {
+          pending = false;
+          button.disabled = false;
+        }
+      }, true);
+    })();
+    """
 }
