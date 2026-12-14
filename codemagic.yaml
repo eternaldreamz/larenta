@@ -10,8 +10,10 @@ workflows:
       groups:
         - larenta_ios_release
       ios_signing:
-        distribution_type: app_store
-        bundle_identifier: game.larenta.world
+        provisioning_profiles:
+          - larenta_apple_login
+        certificates:
+          - larenta_distribution
     scripts:
       - name: Install Meta SDK and app client configuration
         script: |
@@ -34,6 +36,10 @@ workflows:
           xcode-project build-ipa --project Larenta.xcodeproj --scheme Larenta
           unzip -p build/ios/ipa/*.ipa Payload/Larenta.app/Info.plist > "$TMPDIR/larenta-ipa-info.plist"
           test "$(/usr/libexec/PlistBuddy -c 'Print LarentaDefaultHost' "$TMPDIR/larenta-ipa-info.plist")" = "survive.eternaldreamz.co"
+          ditto -x -k build/ios/ipa/*.ipa "$TMPDIR/larenta-signed"
+          codesign -d --entitlements :- "$TMPDIR/larenta-signed/Payload/Larenta.app" > "$TMPDIR/larenta-rights.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.developer.applesignin:0' "$TMPDIR/larenta-rights.plist")" = Default
+          echo "Verified native Sign in with Apple in signed IPA"
     artifacts:
       - build/ios/ipa/*.ipa
     publishing:
@@ -52,8 +58,10 @@ workflows:
       groups:
         - larenta_ios_release
       ios_signing:
-        distribution_type: app_store
-        bundle_identifier: game.larenta.world
+        provisioning_profiles:
+          - larenta_apple_login
+        certificates:
+          - larenta_distribution
     scripts:
       - name: Install Meta SDK and app client configuration
         script: |
@@ -76,6 +84,10 @@ workflows:
           xcode-project build-ipa --project Larenta.xcodeproj --scheme Larenta
           unzip -p build/ios/ipa/*.ipa Payload/Larenta.app/Info.plist > "$TMPDIR/larenta-ipa-info.plist"
           test "$(/usr/libexec/PlistBuddy -c 'Print LarentaDefaultHost' "$TMPDIR/larenta-ipa-info.plist")" = "game.larenta.world"
+          ditto -x -k build/ios/ipa/*.ipa "$TMPDIR/larenta-signed"
+          codesign -d --entitlements :- "$TMPDIR/larenta-signed/Payload/Larenta.app" > "$TMPDIR/larenta-rights.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.developer.applesignin:0' "$TMPDIR/larenta-rights.plist")" = Default
+          echo "Verified native Sign in with Apple in signed IPA"
     artifacts:
       - build/ios/ipa/*.ipa
     publishing:
