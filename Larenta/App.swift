@@ -1,3 +1,4 @@
+import AuthenticationServices
 import GoogleSignIn
 import UIKit
 import WebKit
@@ -108,7 +109,7 @@ final class GameController: UIViewController, WKNavigationDelegate {
         let configuration = WKWebViewConfiguration()
         configuration.allowsInlineMediaPlayback = true
         configuration.mediaTypesRequiringUserActionForPlayback = []
-        configuration.applicationNameForUserAgent = "LarentaIOS/1"
+        configuration.applicationNameForUserAgent = "LarentaIOS/1 LarentaAppleLogin/1"
         configuration.limitsNavigationsToAppBoundDomains = true
         configuration.userContentController.addScriptMessageHandler(store, contentWorld: .page, name: "larentaStore")
         let events = """
@@ -120,7 +121,10 @@ final class GameController: UIViewController, WKNavigationDelegate {
         configuration.userContentController.addUserScript(WKUserScript(source: "(()=>{"+events+"})()", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let google = GoogleLogin()
         google.presenter = self
+        let apple = AppleLogin()
+        apple.presenter = self
         let loginWorld = WKContentWorld.world(name: "LarentaGoogleLogin")
+        configuration.userContentController.addScriptMessageHandler(apple, contentWorld: loginWorld, name: "appleLogin")
         configuration.userContentController.addScriptMessageHandler(google, contentWorld: loginWorld, name: "googleLogin")
         configuration.userContentController.addUserScript(WKUserScript(source: GoogleLogin.script,
             injectionTime: .atDocumentStart, forMainFrameOnly: true, in: loginWorld))
@@ -260,11 +264,11 @@ private final class GoogleLogin: NSObject, WKScriptMessageHandlerWithReply {
           headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)
         });
         const result = await response.json();
-        if (!response.ok) throw new Error(result.message || result.error || 'Google sign-in failed.');
+        if (!response.ok) throw new Error(result.message || result.error || 'Sign-in failed.');
         return result;
       }
       document.addEventListener('click', async event => {
-        const button = event.target.closest?.('#auth-form .google-sign-in');
+        const button = event.target.closest?.('#auth-form .google-sign-in, #auth-form .apple-sign-in');
         if (!event.isTrusted || !button || button.disabled) return;
         event.preventDefault();
         event.stopImmediatePropagation();
@@ -274,13 +278,14 @@ private final class GoogleLogin: NSObject, WKScriptMessageHandlerWithReply {
         const warning = button.form.querySelector('[role="alert"]');
         if (warning) warning.textContent = '';
         try {
-          const {nonce} = await post('/api/google/challenge', {});
-          const token = await window.webkit.messageHandlers.googleLogin.postMessage(nonce);
+          const provider = button.classList.contains('apple-sign-in') ? 'apple' : 'google';
+          const {nonce} = await post('/api/' + provider + '/challenge', {});
+          const token = await window.webkit.messageHandlers[provider + 'Login'].postMessage(nonce);
           if (!token) return;
-          await post('/api/auth/sign-in/social', {provider: 'google', idToken: {token, nonce}});
+          await post('/api/auth/sign-in/social', {provider, idToken: {token, nonce}});
           location.reload();
         } catch (error) {
-          if (warning) warning.textContent = error.message || 'Google sign-in failed. Please try again.';
+          if (warning) warning.textContent = error.message || 'Sign-in failed. Please try again.';
         } finally {
           pending = false;
           button.disabled = false;
@@ -288,4 +293,65 @@ private final class GoogleLogin: NSObject, WKScriptMessageHandlerWithReply {
       }, true);
     })();
     """
+}
+
+@MainActor
+private final class AppleLogin: NSObject, WKScriptMessageHandlerWithReply, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
+    weak var presenter: UIViewController?
+    var allowedHost: String?
+    private var reply: ((Any?, String?) -> Void)?
+    private var anchor: UIWindow?
+    private var authorization: ASAuthorizationController?
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
+                               replyHandler: @escaping (Any?, String?) -> Void) {
+        let origin = message.frameInfo.securityOrigin
+        guard message.frameInfo.isMainFrame, origin.protocol == "https",
+              origin.host == allowedHost, [0, 443].contains(origin.port),
+              let nonce = message.body as? String, nonce.utf8.count == 43,
+              nonce.range(of: "^[A-Za-z0-9_-]+$", options: .regularExpression) != nil,
+              let window = presenter?.viewIfLoaded?.window, reply == nil else {
+            replyHandler(nil, "Apple sign-in unavailable. Please try again.")
+            return
+        }
+        let request = ASAuthorizationAppleIDProvider().createRequest()
+        request.requestedScopes = [.email]
+        request.nonce = nonce
+        let auth = ASAuthorizationController(authorizationRequests: [request])
+        anchor = window
+        reply = replyHandler
+        authorization = auth
+        auth.delegate = self
+        auth.presentationContextProvider = self
+        auth.performRequests()
+    }
+
+    func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
+        anchor ?? ASPresentationAnchor()
+    }
+
+    private func finish(_ value: Any?, _ error: String?) {
+        let complete = reply
+        reply = nil
+        authorization = nil
+        anchor = nil
+        complete?(value, error)
+    }
+
+    func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization result: ASAuthorization) {
+        guard let credential = result.credential as? ASAuthorizationAppleIDCredential,
+              let data = credential.identityToken, let token = String(data: data, encoding: .utf8) else {
+            finish(nil, "Apple did not return a sign-in token.")
+            return
+        }
+        finish(token, nil)
+    }
+
+    func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {
+        if (error as? ASAuthorizationError)?.code == .canceled {
+            finish(NSNull(), nil)
+        } else {
+            finish(nil, "Apple sign-in failed. Please try again.")
+        }
+    }
 }
