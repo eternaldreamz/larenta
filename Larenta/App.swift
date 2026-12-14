@@ -188,6 +188,11 @@ final class GameController: UIViewController, WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard ProcessInfo.processInfo.arguments.contains("--verify-game-login") else { return }
         Task { @MainActor in
+            let status = FileManager.default.temporaryDirectory.appendingPathComponent("larenta-login-status")
+            func record(_ message: String) {
+                try? Data(message.utf8).write(to: status, options: .atomic)
+            }
+            record("waiting for login form")
             let probe = """
             location.origin === 'https://\(gameURL?.host ?? "")' &&
             !!navigator.serviceWorker && !!window.caches &&
@@ -198,17 +203,25 @@ final class GameController: UIViewController, WKNavigationDelegate {
             for _ in 0..<90 {
                 if let ready = try? await webView.evaluateJavaScript(probe) as? Bool, ready {
                     // Exercise the real isolated handler, including its host, challenge and window checks.
+                    record("login form ready")
                     let bridgeProbe = """
                     const response = await fetch('/api/apple/challenge', {
                       method: 'POST', credentials: 'same-origin', redirect: 'error',
                       headers: {'Content-Type':'application/json'}, body: '{}'
                     });
-                    if (!response.ok) return false;
+                    if (!response.ok) return 'challenge HTTP '+response.status;
                     const {nonce} = await response.json();
-                    return (await window.webkit.messageHandlers.appleLogin.postMessage(nonce)) === 'apple-request-ready';
+                    if (!/^[A-Za-z0-9_-]{43}$/.test(nonce)) return 'bad challenge';
+                    try { return await window.webkit.messageHandlers.appleLogin.postMessage(nonce); }
+                    catch (e) { return 'native rejection: '+e.message; }
                     """
-                    guard let verified = try? await webView.callAsyncJavaScript(bridgeProbe, arguments: [:], in: nil, in: loginWorld) as? Bool, verified else {
-                        print("Apple sign-in bridge preflight failed")
+                    do {
+                        let result = try await webView.callAsyncJavaScript(bridgeProbe, arguments: [:], in: nil, in: loginWorld)
+                        let outcome = result as? String ?? "invalid reply"
+                        record(outcome)
+                        guard outcome == "apple-request-ready" else { return }
+                    } catch {
+                        record("WebKit failed: "+error.localizedDescription)
                         return
                     }
                     let marker = FileManager.default.temporaryDirectory.appendingPathComponent("larenta-login-ready")
@@ -327,7 +340,11 @@ private final class AppleLogin: NSObject, WKScriptMessageHandlerWithReply, ASAut
               let nonce = message.body as? String, nonce.utf8.count == 43,
               nonce.range(of: "^[A-Za-z0-9_-]+$", options: .regularExpression) != nil,
               let window = presenter?.viewIfLoaded?.window, reply == nil else {
+            #if targetEnvironment(simulator)
+            replyHandler(nil, "main=\(message.frameInfo.isMainFrame) origin=\(origin.protocol)://\(origin.host):\(origin.port) allowed=\(allowedHost ?? "-") window=\(presenter?.viewIfLoaded?.window != nil) busy=\(reply != nil)")
+            #else
             replyHandler(nil, "Apple sign-in unavailable. Please try again.")
+            #endif
             return
         }
         let request = ASAuthorizationAppleIDProvider().createRequest()

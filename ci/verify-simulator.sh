@@ -33,5 +33,9 @@ for attempt in {1..100}; do
   sleep 2
 done
 xcrun simctl io "$DEVICE" screenshot launch.png
+if [ -f "$DATA/tmp/larenta-login-status" ]; then
+  cat "$DATA/tmp/larenta-login-status"
+  echo
+fi
 test -f "$DATA/tmp/larenta-login-ready"
 ditto -c -k --keepParent build/Build/Products/Debug-iphonesimulator/Larenta.app Larenta-Simulator.zip
