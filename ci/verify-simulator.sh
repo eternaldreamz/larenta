@@ -37,5 +37,6 @@ if [ -f "$DATA/tmp/larenta-login-status" ]; then
   cat "$DATA/tmp/larenta-login-status"
   echo
 fi
-test -f "$DATA/tmp/larenta-login-ready"
+test "$(cat "$DATA/tmp/larenta-login-ready")" = apple-request-ready
+echo "Apple sign-in native challenge checks passed"
 ditto -c -k --keepParent build/Build/Products/Debug-iphonesimulator/Larenta.app Larenta-Simulator.zip

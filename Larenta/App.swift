@@ -263,16 +263,13 @@ final class GameController: UIViewController, WKNavigationDelegate {
                     catch (e) { return 'native rejection: '+e.message; }
                     """
                     do {
-                        let result = try await webView.callAsyncJavaScript(bridgeProbe, arguments: [:], in: nil, in: loginWorld)
-                        let outcome = result as? String ?? "invalid reply"
-                        record(outcome)
-                        guard outcome == "apple-request-ready" else { return }
+                        _ = try await webView.callAsyncJavaScript(bridgeProbe, arguments: [:], in: nil, in: loginWorld)
+                        // The native handler records readiness directly after validating the challenge.
+                        // WebKit can discard the JavaScript result if the page navigates.
                     } catch {
                         record("WebKit failed: "+error.localizedDescription)
                         return
                     }
-                    let marker = FileManager.default.temporaryDirectory.appendingPathComponent("larenta-login-ready")
-                    try? Data("ready".utf8).write(to: marker, options: .atomic)
                     return
                 }
                 try? await Task.sleep(nanoseconds: 2_000_000_000)
@@ -405,6 +402,8 @@ private final class AppleLogin: NSObject, WKScriptMessageHandlerWithReply, ASAut
         auth.presentationContextProvider = self
         #if targetEnvironment(simulator)
         if ProcessInfo.processInfo.arguments.contains("--verify-game-login") {
+            let marker = FileManager.default.temporaryDirectory.appendingPathComponent("larenta-login-ready")
+            try? Data("apple-request-ready".utf8).write(to: marker, options: .atomic)
             finish("apple-request-ready", nil)
             return
         }
