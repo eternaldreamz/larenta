@@ -262,13 +262,18 @@ final class GameController: UIViewController, WKNavigationDelegate {
                     try { return await window.webkit.messageHandlers.appleLogin.postMessage(nonce); }
                     catch (e) { return 'native rejection: '+e.message; }
                     """
-                    do {
-                        _ = try await webView.callAsyncJavaScript(bridgeProbe, arguments: [:], in: nil, in: loginWorld)
-                        // The native handler records readiness directly after validating the challenge.
-                        // WebKit can discard the JavaScript result if the page navigates.
-                    } catch {
-                        record("WebKit failed: "+error.localizedDescription)
-                        return
+                    webView.callAsyncJavaScript(bridgeProbe, arguments: [:], in: nil, in: loginWorld) { result in
+                        switch result {
+                        case .success(let value):
+                            let outcome = value as? String ?? "invalid reply"
+                            record(outcome)
+                            if outcome == "apple-request-ready" {
+                                let marker = FileManager.default.temporaryDirectory.appendingPathComponent("larenta-login-ready")
+                                try? Data(outcome.utf8).write(to: marker, options: .atomic)
+                            }
+                        case .failure(let error):
+                            record("WebKit failed: "+error.localizedDescription)
+                        }
                     }
                     return
                 }
@@ -402,8 +407,6 @@ private final class AppleLogin: NSObject, WKScriptMessageHandlerWithReply, ASAut
         auth.presentationContextProvider = self
         #if targetEnvironment(simulator)
         if ProcessInfo.processInfo.arguments.contains("--verify-game-login") {
-            let marker = FileManager.default.temporaryDirectory.appendingPathComponent("larenta-login-ready")
-            try? Data("apple-request-ready".utf8).write(to: marker, options: .atomic)
             finish("apple-request-ready", nil)
             return
         }
