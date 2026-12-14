@@ -128,6 +128,8 @@ final class GameController: UIViewController, WKNavigationDelegate {
         configuration.userContentController.addScriptMessageHandler(google, contentWorld: loginWorld, name: "googleLogin")
         configuration.userContentController.addUserScript(WKUserScript(source: GoogleLogin.script,
             injectionTime: .atDocumentStart, forMainFrameOnly: true, in: loginWorld))
+        configuration.userContentController.addUserScript(WKUserScript(source: Self.edgeLayout,
+            injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = self
         store.webView = webView
@@ -141,12 +143,12 @@ final class GameController: UIViewController, WKNavigationDelegate {
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(webView)
-        let safe = view.safeAreaLayoutGuide
+        // Scenery fills the physical display. Only the controls use safe-area margins.
         NSLayoutConstraint.activate([
-            webView.topAnchor.constraint(equalTo: safe.topAnchor),
-            webView.bottomAnchor.constraint(equalTo: safe.bottomAnchor),
-            webView.leadingAnchor.constraint(equalTo: safe.leadingAnchor),
-            webView.trailingAnchor.constraint(equalTo: safe.trailingAnchor)
+            webView.topAnchor.constraint(equalTo: view.topAnchor),
+            webView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            webView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            webView.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         ])
         let configured = Bundle.main.object(forInfoDictionaryKey: "LarentaDefaultHost") as? String
         store.resolveHost(configured) { [weak self] host in
@@ -157,6 +159,44 @@ final class GameController: UIViewController, WKNavigationDelegate {
             self.store.allowedHost = host
             self.openGame()
         }
+    }
+
+    // The full-size canvas and login wallpaper stay outside the control margins.
+    // Use the larger horizontal inset on both sides, including after rotation.
+    private static let edgeLayout = """
+    (() => {
+      const style = document.createElement('style');
+      style.textContent = [
+        ':root{--ios-side:max(env(safe-area-inset-left,0px),env(safe-area-inset-right,0px),var(--native-side,0px));--ios-bottom:max(env(safe-area-inset-bottom,0px),var(--native-bottom,0px));--popup-inset:max(var(--popup-edge,40px),calc(var(--ios-side) + 12px))!important}',
+        '#ui.front-screen:is(.login-screen,.create-screen){padding-inline:calc(var(--ios-side) + 12px)!important;padding-bottom:calc(var(--ios-bottom) + 6px)!important}',
+        'body:has(#ui.login-screen) #audio-settings{right:max(calc(var(--ios-side) + 12px),calc(50vw - 380px))!important;bottom:calc(var(--ios-bottom) + 12px)!important;width:48px;min-width:0;padding:0;font:7px Silkscreen}',
+        '#ui.login-screen .brand-logo{margin-inline:auto}',
+        '#ui.in-world{--hud-safe-left:calc(var(--ios-side) + 8px)!important;--hud-safe-right:var(--hud-safe-left)!important}',
+        '#ui.in-world .action-bar{bottom:calc(var(--ios-bottom) + 8px)!important}',
+        '#ui.cs-living :is(.cs-top,.cs-stage){left:calc(var(--ios-side) + 16px)!important;right:calc(var(--ios-side) + 16px)!important}',
+        '#ui.cs-living .cs-strip{padding-inline:calc(var(--ios-side) + 16px)!important}',
+        '#ui.in-world .cosmetic-shop{bottom:var(--ios-bottom)!important}',
+        '@media(max-height:500px){#app #ui.in-world .window.game-window:not(.tutor-dialogue,.player-dialog,.quick-picker,.claim-window,.map-info-window,.stats-window,.npc-quest-picker,.enchant-side-by-side){max-height:calc(100dvh - var(--ios-bottom) - 16px)!important}}',
+        '@media(max-height:410px){#ui.login-screen .brand-logo{max-height:38px!important}#ui.login-screen .footer{margin-top:4px!important}#ui.login-screen .auth form{padding-block:8px!important}#ui.login-screen .auth input{margin-bottom:6px!important}}'
+      ].join(' ');
+      document.head.append(style);
+    })();
+    """
+
+    override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+        updateControlInsets()
+    }
+
+    private func updateControlInsets() {
+        guard let webView, webView.url != nil else { return }
+        let insets = view.safeAreaInsets
+        let side = Int(max(insets.left, insets.right).rounded(.up))
+        let bottom = Int(insets.bottom.rounded(.up))
+        webView.evaluateJavaScript("""
+        document.documentElement.style.setProperty('--native-side','\(side)px');
+        document.documentElement.style.setProperty('--native-bottom','\(bottom)px');
+        """, completionHandler: nil)
     }
 
     private func openGame() {
@@ -184,9 +224,11 @@ final class GameController: UIViewController, WKNavigationDelegate {
         decisionHandler(.cancel)
     }
 
-    #if targetEnvironment(simulator)
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        updateControlInsets()
+        #if targetEnvironment(simulator)
         guard ProcessInfo.processInfo.arguments.contains("--verify-game-login") else { return }
+        guard webView.frame == view.bounds else { return }
         Task { @MainActor in
             let status = FileManager.default.temporaryDirectory.appendingPathComponent("larenta-login-status")
             func record(_ message: String) {
@@ -198,7 +240,12 @@ final class GameController: UIViewController, WKNavigationDelegate {
             !!navigator.serviceWorker && !!window.caches &&
             !!document.querySelector('#auth-form #password') &&
             document.querySelector('#auth-form').getBoundingClientRect().width > 0 &&
-            !!document.querySelector('#auth-form .apple-sign-in:not([hidden]):not(:disabled)')
+            !!document.querySelector('#auth-form .apple-sign-in:not([hidden]):not(:disabled)') &&
+            (() => {
+              const panel = document.querySelector('.login-layout')?.getBoundingClientRect();
+              return panel && panel.left >= \(Int(max(view.safeAreaInsets.left, view.safeAreaInsets.right))) &&
+                     Math.abs(panel.left + panel.right - innerWidth) < 2;
+            })()
             """
             for _ in 0..<90 {
                 if let ready = try? await webView.evaluateJavaScript(probe) as? Bool, ready {
@@ -231,8 +278,8 @@ final class GameController: UIViewController, WKNavigationDelegate {
                 try? await Task.sleep(nanoseconds: 2_000_000_000)
             }
         }
+        #endif
     }
-    #endif
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!,
                  withError error: Error) {
