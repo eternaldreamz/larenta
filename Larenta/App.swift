@@ -101,6 +101,7 @@ final class GameController: UIViewController, WKNavigationDelegate {
     private var gameURL: URL?
     private var webView: WKWebView!
     private let store = StoreBridge()
+    private let loginWorld = WKContentWorld.world(name: "LarentaGoogleLogin")
     override var prefersStatusBarHidden: Bool { true }
 
     override func viewDidLoad() {
@@ -123,7 +124,6 @@ final class GameController: UIViewController, WKNavigationDelegate {
         google.presenter = self
         let apple = AppleLogin()
         apple.presenter = self
-        let loginWorld = WKContentWorld.world(name: "LarentaGoogleLogin")
         configuration.userContentController.addScriptMessageHandler(apple, contentWorld: loginWorld, name: "appleLogin")
         configuration.userContentController.addScriptMessageHandler(google, contentWorld: loginWorld, name: "googleLogin")
         configuration.userContentController.addUserScript(WKUserScript(source: GoogleLogin.script,
@@ -152,6 +152,7 @@ final class GameController: UIViewController, WKNavigationDelegate {
         store.resolveHost(configured) { [weak self] host in
             guard let self else { return }
             self.gameURL = URL(string: "https://\(host)")
+            apple.allowedHost = host
             google.allowedHost = host
             self.store.allowedHost = host
             self.openGame()
@@ -191,10 +192,25 @@ final class GameController: UIViewController, WKNavigationDelegate {
             location.origin === 'https://\(gameURL?.host ?? "")' &&
             !!navigator.serviceWorker && !!window.caches &&
             !!document.querySelector('#auth-form #password') &&
-            document.querySelector('#auth-form').getBoundingClientRect().width > 0
+            document.querySelector('#auth-form').getBoundingClientRect().width > 0 &&
+            !!document.querySelector('#auth-form .apple-sign-in:not([hidden]):not(:disabled)')
             """
             for _ in 0..<90 {
                 if let ready = try? await webView.evaluateJavaScript(probe) as? Bool, ready {
+                    // Exercise the real isolated handler, including its host, challenge and window checks.
+                    let bridgeProbe = """
+                    const response = await fetch('/api/apple/challenge', {
+                      method: 'POST', credentials: 'same-origin', redirect: 'error',
+                      headers: {'Content-Type':'application/json'}, body: '{}'
+                    });
+                    if (!response.ok) return false;
+                    const {nonce} = await response.json();
+                    return (await window.webkit.messageHandlers.appleLogin.postMessage(nonce)) === 'apple-request-ready';
+                    """
+                    guard let verified = try? await webView.callAsyncJavaScript(bridgeProbe, arguments: [:], in: nil, in: loginWorld) as? Bool, verified else {
+                        print("Apple sign-in bridge preflight failed")
+                        return
+                    }
                     let marker = FileManager.default.temporaryDirectory.appendingPathComponent("larenta-login-ready")
                     try? Data("ready".utf8).write(to: marker, options: .atomic)
                     return
@@ -323,6 +339,12 @@ private final class AppleLogin: NSObject, WKScriptMessageHandlerWithReply, ASAut
         authorization = auth
         auth.delegate = self
         auth.presentationContextProvider = self
+        #if targetEnvironment(simulator)
+        if ProcessInfo.processInfo.arguments.contains("--verify-game-login") {
+            finish("apple-request-ready", nil)
+            return
+        }
+        #endif
         auth.performRequests()
     }
 
