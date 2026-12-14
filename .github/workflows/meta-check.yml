@@ -1,0 +1,22 @@
+name: Meta consent and event routing
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'Larenta/StoreBridge.swift'
+      - 'ci/meta-*.swift'
+      - '.github/workflows/meta-check.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: macos-15
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run isolated event checks without sending events
+        run: |
+          sed -n '/^import FBSDKCoreKit$/,$p' Larenta/StoreBridge.swift | tail -n +2 > "$RUNNER_TEMP/Events.swift"
+          { echo 'import Foundation'; cat "$RUNNER_TEMP/Events.swift"; } > "$RUNNER_TEMP/GameAppEvents.swift"
+          swiftc -swift-version 5 -parse-as-library ci/meta-spies.swift "$RUNNER_TEMP/GameAppEvents.swift" ci/meta-check.swift -o "$RUNNER_TEMP/check"
+          "$RUNNER_TEMP/check"
