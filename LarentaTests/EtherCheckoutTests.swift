@@ -18,6 +18,7 @@ final class EtherCheckoutTests: XCTestCase {
         session.clearTransactions()
         let ids = [20, 60, 100, 220, 450, 900, 2000, 4500, 11000, 24000, 50000].map { "ether_\($0)" }
         let bridge = StoreBridge()
+        bridge.allowedHost = GameOrigin.staging
         func call(_ method: String, _ input: [String: Any]) async throws -> Any {
             try await withCheckedThrowingContinuation { continuation in
                 bridge.handle(method, data: input) { value, message in
@@ -32,6 +33,16 @@ final class EtherCheckoutTests: XCTestCase {
         XCTAssertEqual(Set(products.compactMap { $0["id"] }), Set(ids))
         XCTAssertTrue(products.allSatisfy { !($0["price"] ?? "").isEmpty })
         let account = UUID()
+        #if LARENTA_TESTFLIGHT
+        bridge.allowedHost = GameOrigin.live
+        do {
+            _ = try await call("purchase", ["id": "ether_20", "account": account.uuidString])
+            XCTFail("TestFlight must reject a live-host checkout")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("Survive"))
+        }
+        bridge.allowedHost = GameOrigin.staging
+        #endif
         let rawPurchase = try await call("purchase", ["id": "ether_20", "account": account.uuidString])
         let purchase = try XCTUnwrap(rawPurchase as? [String: String])
         let id = try XCTUnwrap(purchase["transactionId"])
@@ -40,6 +51,9 @@ final class EtherCheckoutTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(other as? [[String: String]]).isEmpty)
         let pending = try await call("unfinished", ["account": account.uuidString])
         XCTAssertEqual(try XCTUnwrap(pending as? [[String: String]]).first?["transactionId"], id)
+        let transactions = session.allTransactions()
+        XCTAssertEqual(transactions.count, 1)
+        XCTAssertEqual(transactions.first?.productIdentifier, "ether_20")
         _ = try await call("finish", ["transactionId": id])
         let after = try await call("unfinished", ["account": account.uuidString])
         XCTAssertTrue(try XCTUnwrap(after as? [[String: String]]).isEmpty)

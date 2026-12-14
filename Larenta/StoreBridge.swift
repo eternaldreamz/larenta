@@ -44,6 +44,7 @@ final class StoreBridge: NSObject, WKScriptMessageHandlerWithReply {
 
     func handle(_ method: String, data: [String: Any], replyHandler: @escaping (Any?, String?) -> Void) {
         Task { @MainActor in
+            var stage = method
             do {
                 switch method {
                 case "metaEvent":
@@ -87,7 +88,14 @@ final class StoreBridge: NSObject, WKScriptMessageHandlerWithReply {
                     guard let id = data["id"] as? String, let product = offers[id] else {
                         replyHandler(nil, "Refresh App Store prices and tap the item again."); return
                     }
-                    #if !DEBUG && !targetEnvironment(simulator)
+                    #if LARENTA_TESTFLIGHT
+                    // This target only connects to Survive. The server verifies the
+                    // signed sandbox transaction and account before granting anything.
+                    guard allowedHost == GameOrigin.staging else {
+                        replyHandler(nil, "Open the Survive TestFlight build to test purchases."); return
+                    }
+                    #elseif !DEBUG && !targetEnvironment(simulator)
+                    stage = "installation"
                     guard case .verified(let installation) = try await AppTransaction.shared else {
                         replyHandler(nil, "Apple could not verify this installation. Try again."); return
                     }
@@ -96,13 +104,13 @@ final class StoreBridge: NSObject, WKScriptMessageHandlerWithReply {
                         replyHandler(nil, "This Apple purchase environment cannot buy Ether on this server. You can continue playing."); return
                     }
                     #endif
+                    stage = "payment sheet"
                     let options: Set<Product.PurchaseOption> = [.appAccountToken(account)]
                     let purchase: Product.PurchaseResult
-                    if #available(iOS 18.2, *), let presenter = webView?.window?.rootViewController {
-                        purchase = try await product.purchase(confirmIn: presenter, options: options)
-                    } else if #available(iOS 17, *), let scene = webView?.window?.windowScene {
+                    if #available(iOS 17, *), let scene = webView?.window?.windowScene {
                         purchase = try await product.purchase(confirmIn: scene, options: options)
                     } else {
+                        // The app also supports the legacy UIWindow lifecycle without a scene.
                         purchase = try await product.purchase(options: options)
                     }
                     switch purchase {
@@ -125,7 +133,12 @@ final class StoreBridge: NSObject, WKScriptMessageHandlerWithReply {
                     replyHandler(true, nil)
                 default: replyHandler(nil, "Unknown iOS command.")
                 }
-            } catch { replyHandler(nil, error.localizedDescription) }
+            } catch {
+                let failure = error as NSError
+                let cause = failure.userInfo[NSUnderlyingErrorKey] as? NSError
+                let detail = cause.map { " / \($0.domain) \($0.code)" } ?? ""
+                replyHandler(nil, "Apple \(stage): \(failure.localizedDescription) [\(failure.domain) \(failure.code)\(detail)]")
+            }
         }
     }
 }
