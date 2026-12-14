@@ -123,7 +123,7 @@
       "type": "Consumable"
     },
     {
-      "displayPrice": "119.95",
+      "displayPrice": "119.99",
       "familyShareable": false,
       "internalID": "FEBE9C64-5CB7-5B67-815C-FDFA3025AFAA",
       "localizations": [
@@ -138,7 +138,7 @@
       "type": "Consumable"
     },
     {
-      "displayPrice": "249.95",
+      "displayPrice": "249.99",
       "familyShareable": false,
       "internalID": "08111304-4A96-5166-9D9C-95E5B9755062",
       "localizations": [
@@ -153,7 +153,7 @@
       "type": "Consumable"
     },
     {
-      "displayPrice": "499.95",
+      "displayPrice": "499.99",
       "familyShareable": false,
       "internalID": "56BC01FF-CAE0-5BC4-A539-37405118573B",
       "localizations": [
@@ -165,6 +165,66 @@
       ],
       "productID": "ether_50000",
       "referenceName": "50000 Ether",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "11.95",
+      "familyShareable": false,
+      "internalID": "8831B0BE-D62A-4961-911D-2640AF1E07F2",
+      "localizations": [
+        {
+          "description": "Receive the Adventurers Box contents in Larenta.",
+          "displayName": "Adventurers Box",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "bundle_adventurers_box",
+      "referenceName": "Adventurers Box",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "39.95",
+      "familyShareable": false,
+      "internalID": "48A20468-9EC7-4AD6-A6C1-20E1C6E8CCAF",
+      "localizations": [
+        {
+          "description": "Receive the Kitsune Bundle contents in Larenta.",
+          "displayName": "Kitsune Bundle",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "bundle_kitsune",
+      "referenceName": "Kitsune Bundle",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "24.95",
+      "familyShareable": false,
+      "internalID": "D71CF2E1-3266-4406-8A26-CD7D93663446",
+      "localizations": [
+        {
+          "description": "Receive the Reaper Bundle contents in Larenta.",
+          "displayName": "Reaper Bundle",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "bundle_reaper",
+      "referenceName": "Reaper Bundle",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "2.95",
+      "familyShareable": false,
+      "internalID": "1B839E22-6B30-4E9A-9406-C2008F385FB7",
+      "localizations": [
+        {
+          "description": "Receive the Starter Kit contents in Larenta.",
+          "displayName": "Starter Kit",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "bundle_starter_kit",
+      "referenceName": "Starter Kit",
       "type": "Consumable"
     }
   ],

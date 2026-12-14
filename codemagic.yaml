@@ -41,3 +41,45 @@ workflows:
         auth: integration
         submit_to_testflight: false
         submit_to_app_store: false
+  iphone-production:
+    name: Larenta App Store production
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    integrations:
+      app_store_connect: Larenta TestFlight
+    environment:
+      xcode: latest
+      groups:
+        - larenta_ios_release
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: game.larenta.world
+    scripts:
+      - name: Install Meta SDK and app client configuration
+        script: |
+          set -eu
+          : "${META_CLIENT_TOKEN:?Configure the Larenta Meta client token}"
+          bash ci/install-meta.sh
+      - name: Install and check Firebase client configuration
+        script: |
+          set -eu
+          printf '%s' "${GOOGLE_SERVICE_INFO_PLIST_BASE64:?Missing Apple Firebase config}" | base64 -D > Larenta/GoogleService-Info.plist
+          test "$(/usr/libexec/PlistBuddy -c 'Print BUNDLE_ID' Larenta/GoogleService-Info.plist)" = "game.larenta.world"
+      - name: Set build number
+        script: agvtool new-version -all "$PROJECT_BUILD_NUMBER"
+      - name: Apply distribution signing profiles
+        script: xcode-project use-profiles
+      - name: Build signed IPA
+        script: |
+          set -eu
+          export XCODE_XCCONFIG_FILE="$PWD/ci/Production.xcconfig"
+          xcode-project build-ipa --project Larenta.xcodeproj --scheme Larenta
+          unzip -p build/ios/ipa/*.ipa Payload/Larenta.app/Info.plist > "$TMPDIR/larenta-ipa-info.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print LarentaDefaultHost' "$TMPDIR/larenta-ipa-info.plist")" = "game.larenta.world"
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
+        submit_to_app_store: false

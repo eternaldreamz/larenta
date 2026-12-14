@@ -17,6 +17,7 @@ final class EtherCheckoutTests: XCTestCase {
         session.disableDialogs = true
         session.clearTransactions()
         let ids = [20, 60, 100, 220, 450, 900, 2000, 4500, 11000, 24000, 50000].map { "ether_\($0)" }
+            + ["bundle_starter_kit", "bundle_adventurers_box", "bundle_reaper", "bundle_kitsune"]
         let bridge = StoreBridge()
         bridge.allowedHost = GameOrigin.staging
         func call(_ method: String, _ input: [String: Any]) async throws -> Any {
@@ -57,5 +58,13 @@ final class EtherCheckoutTests: XCTestCase {
         _ = try await call("finish", ["transactionId": id])
         let after = try await call("unfinished", ["account": account.uuidString])
         XCTAssertTrue(try XCTUnwrap(after as? [[String: String]]).isEmpty)
+        for productID in ids where productID != "ether_20" {
+            let raw = try await call("purchase", ["id": productID, "account": account.uuidString])
+            let evidence = try XCTUnwrap(raw as? [String: String])
+            let transactionID = try XCTUnwrap(evidence["transactionId"])
+            XCTAssertFalse(try XCTUnwrap(evidence["signedTransaction"]).isEmpty)
+            _ = try await call("finish", ["transactionId": transactionID])
+        }
+        XCTAssertEqual(Set(session.allTransactions().map { $0.productIdentifier }), Set(ids))
     }
 }

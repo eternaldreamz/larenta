@@ -145,11 +145,13 @@ final class GameController: UIViewController, WKNavigationDelegate {
             webView.trailingAnchor.constraint(equalTo: safe.trailingAnchor)
         ])
         let configured = Bundle.main.object(forInfoDictionaryKey: "LarentaDefaultHost") as? String
-        let host = GameOrigin.select(defaultHost: configured)
-        gameURL = URL(string: "https://\(host)")
-        google.allowedHost = host
-        store.allowedHost = host
-        openGame()
+        store.resolveHost(configured) { [weak self] host in
+            guard let self else { return }
+            self.gameURL = URL(string: "https://\(host)")
+            google.allowedHost = host
+            self.store.allowedHost = host
+            self.openGame()
+        }
     }
 
     private func openGame() {

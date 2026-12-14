@@ -11,6 +11,30 @@ final class StoreBridge: NSObject, WKScriptMessageHandlerWithReply {
     weak var webView: WKWebView?
     var allowedHost: String?
 
+    // App Review and TestFlight use sandbox purchases, including when testing
+    // the submitted release binary. Choose one server before creating a session.
+    private var installationHost: String?
+    func resolveHost(_ configured: String?, open: @escaping @MainActor (String) -> Void) {
+        #if LARENTA_PRODUCTION && !targetEnvironment(simulator)
+        Task { [weak self] in
+            guard let self else { return }
+            if let result = try? await AppTransaction.shared,
+               case .verified(let installation) = result {
+                installationHost = installation.environment == .sandbox ? GameOrigin.staging : GameOrigin.live
+            }
+            if allowedHost == nil { open(installationHost ?? GameOrigin.live) }
+        }
+        // Keep gameplay available if the App Store is temporarily unreachable.
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            guard let self, allowedHost == nil else { return }
+            open(GameOrigin.live)
+        }
+        #else
+        open(GameOrigin.select(defaultHost: configured))
+        #endif
+    }
+
     func listen() {
         listener = Task { [weak self] in
             for await update in Transaction.updates {
@@ -96,11 +120,13 @@ final class StoreBridge: NSObject, WKScriptMessageHandlerWithReply {
                     }
                     #elseif !DEBUG && !targetEnvironment(simulator)
                     stage = "installation"
-                    guard case .verified(let installation) = try await AppTransaction.shared else {
-                        replyHandler(nil, "Apple could not verify this installation. Try again."); return
+                    if installationHost == nil {
+                        guard case .verified(let installation) = try await AppTransaction.shared else {
+                            replyHandler(nil, "Apple could not verify this installation. Try again."); return
+                        }
+                        installationHost = installation.environment == .sandbox ? GameOrigin.staging : GameOrigin.live
                     }
-                    let storeHost = installation.environment == .sandbox ? GameOrigin.staging : GameOrigin.live
-                    guard allowedHost == storeHost else {
+                    guard let installationHost, allowedHost == installationHost else {
                         replyHandler(nil, "This Apple purchase environment cannot buy Ether on this server. You can continue playing."); return
                     }
                     #endif
